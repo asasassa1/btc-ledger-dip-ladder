@@ -76,6 +76,17 @@ def decide(c):
                 for a, v in state.items() if len(v["hist"]) >= 17}
         if moms and max(moms, key=moms.get) == asset:
             action = {"action": "buy", "pct": 20}
+    if action["action"] == "buy":
+        # Reserve cash already promised to other assets' pending buys, so the
+        # replay does not reject this order for insufficient BTC.
+        reserved = sum(v["pending"][2] * v["pending"][1] / 100
+                       for a, v in state.items()
+                       if a != asset and v["pending"] and v["pending"][0] == "buy")
+        afford = int((cash - reserved) / eq * 100) if eq > 0 else 0
+        if afford < 20:
+            action = {"action": "hold"}
+        elif afford < action["pct"]:
+            action["pct"] = afford
     if action["action"] != "hold":
         s["pending"] = (action["action"], action["pct"], eq)
     return action
